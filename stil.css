@@ -1,0 +1,235 @@
+/* Dunkle Tafeln mit angeschnittenen Ecken, dünne türkise Kante.
+   Türkis = aktiv, Orange = Denkmale. Keine Übergänge, kein Blinken: Was stillsteht, kostet nichts. */
+:root {
+  --tafel: #0d171d; --tief: #091116; --knopf: #111f27; --kante: #2a7f8c; --linie: #1f4b55;
+  --tuerkis: #34d3e6; --auf-tuerkis: #04222a; --orange: #ffb02e; --text: #eef6f8; --matt: #a3bec6; --leise: #7f9ca5;
+  --o: env(safe-area-inset-top, 0px); --u: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px);
+  --rand: 12px; --ecke: 12px;
+  --ziffern: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #0e161b; }
+body {
+  position: fixed; inset: 0; touch-action: none; color: var(--text);
+  font: 500 15px/1.35 system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%;
+}
+#leinwand { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; }
+#leinwand.zeichnet { cursor: crosshair; }
+button, input, textarea, output { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 2px solid var(--tuerkis); outline-offset: -3px; }
+
+/* ---------------------------------------------------------------- Tafeln */
+#huelle { position: absolute; inset: 0; pointer-events: none; }
+#huelle > * { pointer-events: auto; touch-action: none; }     /* Wischen über eine Tafel darf im Browser nicht „zurück“ bedeuten; Listen erlauben pan-y */
+.tafel {
+  position: absolute; isolation: isolate; background: var(--kante);
+  clip-path: polygon(var(--ecke) 0, 100% 0, 100% calc(100% - var(--ecke)), calc(100% - var(--ecke)) 100%, 0 100%, 0 var(--ecke));
+}
+.tafel::before {
+  content: ""; position: absolute; z-index: -1; inset: 1px; background: linear-gradient(#101d24, var(--tafel) 46px); --e: calc(var(--ecke) - .6px);
+  clip-path: polygon(var(--e) 0, 100% 0, 100% calc(100% - var(--e)), calc(100% - var(--e)) 100%, 0 100%, 0 var(--e));
+}
+h2 { font-size: 12px; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; color: var(--matt); }
+.blank { display: inline-flex; align-items: center; justify-content: center; }
+.orange { color: var(--orange); }
+small { font-size: 12px; font-weight: 450; color: var(--leise); }
+
+/* ----------------------------------------------------------------- Suche */
+#suche { top: calc(var(--o) + 10px); left: calc(var(--l) + var(--rand)); right: calc(var(--r) + var(--rand)); height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 6px 0 17px; }
+#suche .i { color: var(--text); }
+#suchfeld { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; font-size: 17px; font-weight: 450; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
+#suchfeld::placeholder { color: var(--matt); opacity: 1; }
+#suchfeld::-webkit-search-cancel-button { display: none; }
+#suche:focus-within { background: var(--tuerkis); }
+#suche-weg { width: 44px; height: 44px; color: var(--matt); }
+#suche-weg .i { width: 18px; height: 18px; }
+#treffer { z-index: 5; top: calc(var(--o) + 64px); left: calc(var(--l) + var(--rand)); right: calc(var(--r) + var(--rand)); }
+#trefferliste { max-height: min(52vh, 372px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 5px 0; touch-action: pan-y; }
+.treffer { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: baseline; width: 100%; min-height: 50px; padding: 7px 17px; text-align: left; align-content: center; }
+.treffer + .treffer { border-top: 1px solid #16282f; }
+.treffer b { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.treffer span { font-size: 12px; color: var(--leise); }
+.treffer small { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--matt); }
+.treffer:active, .treffer.wahl { background: #14303a; }
+.treffer.leer { cursor: default; color: var(--matt); }
+
+/* ---------------------------------------------------- Werte am Fadenkreuz */
+#werte { top: calc(var(--o) + 68px); left: calc(var(--l) + var(--rand)); padding: 9px 14px 9px 14px; min-width: 132px; }
+#werte dl { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; align-items: baseline; font-family: var(--ziffern); font-variant-numeric: tabular-nums; }
+#werte dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--matt); }
+#werte dd { font-size: 14px; font-weight: 600; white-space: nowrap; }
+#massstab { margin-top: 7px; font: 600 11px/1 var(--ziffern); color: var(--matt); }
+#massstab i { display: block; height: 5px; border: 1.5px solid var(--matt); border-top: 0; margin-bottom: 5px; }
+#laedt { top: calc(var(--o) + 68px); right: calc(var(--r) + var(--rand)); padding: 6px 13px 6px 14px; font-size: 12px; color: var(--matt); --ecke: 8px; }
+
+/* -------------------------------------------------- linker Regler, Werkzeuge */
+#regler, #werkzeuge { bottom: calc(var(--unten) + 80px); }
+#regler { left: calc(var(--l) + var(--rand)); width: 62px; height: 232px; display: flex; flex-direction: column; align-items: center; padding: 8px 2px 8px; }
+#regler-name { width: 100%; min-height: 34px; font-size: 12.5px; font-weight: 650; line-height: 1.15; padding: 3px 2px 0; }
+#schieber { position: relative; flex: 1; width: 100%; touch-action: none; cursor: ns-resize; outline-offset: -2px; }
+#schieber .bahn { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 3px; margin-left: -1.5px; background: var(--linie); }
+#schieber .griff { position: absolute; left: 50%; bottom: 0; width: 32px; height: 17px; margin-left: -16px; background: var(--orange); clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px); }
+#regler-wert { font-size: 12.5px; color: var(--matt); font-variant-numeric: tabular-nums; }
+.werkzeug { width: 62px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 620; }
+.werkzeug .i { width: 25px; height: 25px; }
+.werkzeug:active, .werkzeug.an { background: var(--tuerkis); color: var(--auf-tuerkis); }
+.werkzeug.tafel.an::before, .werkzeug.tafel:active::before { background: var(--tuerkis); }
+#werkzeuge { right: calc(var(--r) + var(--rand)); padding: 1px 0; }
+#ebenenknopf, #nurbild { bottom: calc(var(--unten) + 12px); }
+#ebenenknopf { left: calc(var(--l) + var(--rand)); }
+#nurbild { right: calc(var(--r) + var(--rand)); }
+
+/* --------------------------------------------------------- Ansicht, unten */
+#ansicht, .blatt { left: calc(var(--l) + var(--rand)); right: calc(var(--r) + var(--rand)); bottom: max(calc(var(--u) - 2px), 12px); }
+#ansicht { padding: 10px 13px 5px; }
+#ansicht header, .blatt header { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+#denkmalname { margin-left: auto; font-size: 14px; font-weight: 650; min-width: 0; text-align: right; justify-content: flex-end; min-height: 28px; margin-block: -4px; }
+#denkmalname span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ansicht-hilfe { font-size: 12.5px; color: var(--leise); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ansichten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.ansichten button { height: 48px; border: 1px solid var(--linie); background: var(--knopf); font-size: 13.5px; line-height: 1.12; hyphens: manual; }
+.ansichten button b { font-weight: 640; }
+.ansichten small { display: none; }
+.modi { display: grid; grid-template-columns: 1fr 1.35fr 1fr; border: 1px solid var(--linie); margin-top: 7px; }
+.modi button { height: 38px; font-size: 13px; font-weight: 600; color: var(--matt); }
+.modi button[aria-pressed=true] { background: #16424d; color: #fff; }
+.ansichten button[aria-pressed=true] { background: var(--tuerkis); border-color: var(--tuerkis); color: var(--auf-tuerkis); }
+#fuss { display: block; width: 100%; min-height: 40px; padding: 6px 0 5px; text-align: left; font-size: 11px; line-height: 1.32; font-weight: 450; color: var(--leise); }
+#fuss-hinweis { color: var(--matt); }
+
+/* ------------------------------------------------------------------ Licht */
+#licht { left: 50%; margin-left: -113px; width: 226px; bottom: calc(var(--unten) + 12px); padding: 6px 14px 6px 6px; display: flex; align-items: center; gap: 10px; }
+#sonne { width: 122px; height: 122px; touch-action: none; cursor: grab; flex: none; }
+#sonne svg { width: 100%; height: 100%; display: block; }
+#sonne .ring { fill: var(--tief); stroke: var(--kante); stroke-width: 1.2; }
+#sonne .fein { fill: none; stroke: var(--linie); stroke-width: .8; }
+#sonne text { font: 600 9px var(--ziffern); fill: var(--leise); text-anchor: middle; }
+#sonne-strahl { stroke: var(--orange); stroke-width: 1.6; }
+#sonne .hof { fill: var(--orange); opacity: .2; } #sonne .kern { fill: var(--orange); }
+#licht dt { font-size: 11px; color: var(--leise); } #licht dd { font: 650 14px var(--ziffern); margin-bottom: 7px; white-space: nowrap; }
+#licht dd:last-child { margin-bottom: 0; }
+
+/* ---------------------------------------------------------------- Meldung */
+#meldung { left: 50%; width: min(300px, calc(100% - 164px)); transform: translateX(-50%); bottom: var(--meldung-unten, 200px); padding: 12px 14px; font-size: 14px; line-height: 1.38; --ecke: 10px; }
+#meldung .knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#meldung .knopf { min-height: 42px; font-size: 13px; padding: 4px 8px; flex: 1 1 40%; } #meldung .knopf:last-child { flex-basis: 100%; }
+
+/* ---------------------------------------------------------------- Blätter */
+.blatt { z-index: 4; padding: 10px 14px 12px; max-height: min(66vh, 560px); display: flex; flex-direction: column; }
+.blatt.hoch { max-height: calc(100% - var(--o) - var(--u) - 78px); }
+.blatt header { flex: none; margin-bottom: 4px; }
+.blatt header .zu { margin: -6px -8px -6px auto; width: 48px; height: 44px; color: var(--matt); }
+.blatt header .zu .i { width: 19px; height: 19px; }
+#ebenen .rollen, #orte .inhalt { flex: 1 1 auto; min-height: 0; } #orte .inhalt { display: flex; flex-direction: column; }
+.rollen, #orteliste { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
+.erklaer { font-size: 13px; color: var(--matt); font-weight: 450; }
+.knopf { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 6px 12px; border: 1px solid var(--linie); background: var(--knopf); font-size: 14px; font-weight: 620; }
+.knopf .i { width: 20px; height: 20px; }
+.knopf:active { background: var(--tuerkis); color: var(--auf-tuerkis); } .knopf:disabled { opacity: .42; background: var(--knopf); color: inherit; cursor: default; }
+.knopf.voll { width: 100%; background: var(--tuerkis); border-color: var(--tuerkis); color: var(--auf-tuerkis); }
+.reihe { display: flex; gap: 8px; margin-top: 10px; flex: none; } .reihe > .knopf { flex: 1; }
+.ebene { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: baseline; padding: 9px 0 0; border-top: 1px solid #16282f; margin-top: 7px; }
+.ebene label { font-size: 15px; font-weight: 640; } .ebene small { grid-row: 2; grid-column: 1 / -1; }
+.ebene output { grid-row: 1; grid-column: 2; font-size: 13px; color: var(--matt); font-variant-numeric: tabular-nums; min-width: 42px; text-align: right; }
+.ebene input { grid-row: 3; grid-column: 1 / -1; width: 100%; height: 38px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: pan-y; cursor: pointer; }
+.ebene input::-webkit-slider-runnable-track { height: 3px; background: var(--linie); }
+.ebene input::-moz-range-track { height: 3px; background: var(--linie); }
+.ebene input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 30px; margin-top: -13.5px; background: var(--orange); border: 0; border-radius: 0; clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+.ebene input::-moz-range-thumb { width: 20px; height: 30px; background: var(--orange); border: 0; border-radius: 0; }
+@media (pointer: coarse) { .ebene { touch-action: pan-y; } .ebene input { pointer-events: none; } }     /* den Finger nimmt fingerRegler() in start.js an, auf der ganzen Bahn */
+.ebene.fehlt { opacity: .62; }
+.schalter { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0 6px; text-align: left; border-top: 1px solid #16282f; margin-top: 7px; }
+.schalter b { display: block; font-size: 15px; font-weight: 640; }
+.schalter i { position: relative; width: 50px; height: 28px; background: var(--tief); border: 1px solid var(--kante); flex: none; }
+.schalter i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; background: var(--leise); }
+.schalter[aria-checked=true] i { background: #4a3408; border-color: var(--orange); } .schalter[aria-checked=true] i::after { left: 25px; background: var(--orange); }
+
+#merkform { flex: none; } #merkform label { display: block; font-size: 13px; color: var(--matt); margin: 2px 0 6px; }
+#notiz { width: 100%; resize: none; background: var(--tief); border: 1px solid var(--linie); padding: 9px 11px; font-size: 16px; font-weight: 450; -webkit-user-select: text; user-select: text; outline-offset: 0; margin-bottom: 7px; display: block; border-radius: 0; }
+#notiz::placeholder { color: var(--leise); }
+h3 { display: flex; justify-content: space-between; font-size: 13px; font-weight: 640; color: var(--matt); margin: 13px 0 4px; flex: none; }
+#orteliste { min-height: 48px; flex: 1 1 auto; }
+.ort { display: flex; border-top: 1px solid #16282f; }
+.ort > button:first-child { flex: 1; min-width: 0; text-align: left; padding: 9px 4px 9px 0; min-height: 52px; }
+.ort b { display: block; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; white-space: pre-line; }
+.ort small { font-family: var(--ziffern); font-size: 11.5px; white-space: pre-line; } .ort.gewaehlt { background: #14303a; box-shadow: -8px 0 #14303a, 8px 0 #14303a; }
+.ort .weg { width: 48px; color: var(--leise); } .ort .weg .i { width: 20px; height: 20px; }
+.ort .sicher { width: auto; padding: 0 12px; background: #5a1f1a; color: #fff; font-size: 13px; font-weight: 640; }
+.nichts { font-size: 14px; color: var(--leise); padding: 12px 0; border-top: 1px solid #16282f; }
+#orte .erklaer { font-size: 12px; margin-top: 8px; color: var(--leise); }
+
+.hinweis { font-size: 15px; line-height: 1.42; padding: 2px 0 4px; }
+dl.gross { display: grid; grid-template-columns: repeat(3, auto); grid-auto-flow: column; grid-template-rows: auto auto; justify-content: space-between; column-gap: 12px; padding: 2px 0; }
+dl.gross dt { font-size: 12px; color: var(--leise); } dl.gross dd { font: 650 18px var(--ziffern); white-space: nowrap; }
+#s-titel { font: 600 13px var(--ziffern); color: var(--text); }
+#s-feld { height: 186px; touch-action: none; margin: 2px -4px 0; } #s-bild { width: 100%; height: 100%; display: block; cursor: ew-resize; }
+.stufen { display: flex; align-items: stretch; } .stufen .knopf { width: 48px; font-size: 20px; padding: 0; }
+.stufen output { min-width: 112px; display: flex; align-items: center; justify-content: center; font-size: 13px; border-block: 1px solid var(--linie); }
+#denkmaltext { font-size: 15px; line-height: 1.45; font-weight: 450; -webkit-user-select: text; user-select: text; }
+#denkmaltext article + article { border-top: 1px solid #16282f; margin-top: 12px; padding-top: 10px; }
+#denkmaltext h3 { color: var(--orange); font-size: 16px; margin: 0 0 4px; } #denkmaltext p { margin-bottom: 7px; } #denkmaltext small { display: block; line-height: 1.4; }
+#quellentext { font-size: 14px; line-height: 1.48; font-weight: 450; padding-right: 4px; -webkit-user-select: text; user-select: text; }
+#quellentext h3 { color: var(--text); font-size: 15px; margin: 16px 0 5px; } #quellentext h3:first-child { margin-top: 4px; }
+#quellentext p, #quellentext li { margin-bottom: 7px; } #quellentext ul { padding-left: 17px; } #quellentext a, #denkmaltext a { color: var(--tuerkis); } #quellentext li a { display: inline-block; padding: 7px 4px 7px 0; }
+#bildvorschau { flex: 1; min-height: 0; display: flex; justify-content: center; margin: 2px 0 10px; overflow: hidden; } #bildvorschau img { max-width: 100%; max-height: min(44vh, 460px); object-fit: contain; border: 1px solid var(--linie); }
+
+/* ------------------------------------------------------- Fadenkreuz, Auge */
+#kreuz { position: absolute; left: var(--mx, 50%); top: var(--my, 50%); width: 100px; height: 100px; margin: -50px 0 0 -50px; pointer-events: none; fill: none; }
+#kreuz .unter { stroke: rgb(4 20 26 / .55); stroke-width: 4.2; } #kreuz .ueber { stroke: var(--tuerkis); stroke-width: 2; }
+#auge { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgb(13 23 29 / .62); color: #bdeef5; display: flex; align-items: center; justify-content: center; right: calc(var(--r) + var(--rand) + 7px); bottom: calc(var(--unten) + 17px); }
+#auge .i { width: 25px; height: 25px; }
+body.nurbild #huelle, body.nurbild #kreuz { display: none; }
+body.blattoffen #ansicht, body.blattoffen #licht, body.blattoffen:not(.werkzeugan) #meldung { visibility: hidden; }
+@media (max-width: 959px) { body.tippt #orte { top: calc(var(--o) + 10px); bottom: auto; } }
+
+/* ---------------------------------------------------------- niedrige Fenster */
+@media (max-height: 720px) {
+  #regler { height: 172px; } #werkzeuge .werkzeug { height: 50px; } #werkzeuge .i { width: 22px; height: 22px; }
+  #regler, #werkzeuge { bottom: calc(var(--unten) + 74px); } #ebenenknopf, #nurbild { height: 56px; }
+  .ansichten button { height: 44px; } .modi button { height: 34px; } #s-feld { height: 150px; }
+}
+@media (max-height: 500px) and (max-width: 959px) {   /* iPhone quer: oben eine Zeile, rechts die Tafeln, links frei */
+  #suche, #treffer { right: auto; width: 240px; } #trefferliste { max-height: calc(var(--h, 100vh) - 84px); }
+  #werte { top: calc(var(--o) + 10px); left: calc(var(--l) + 262px); height: 48px; padding: 0 14px 0 16px; display: flex; align-items: center; gap: 12px; }
+  #werte dl { display: flex; column-gap: 5px; } #werte dd { margin-right: 6px; font-size: 13.5px; } #massstab { margin-top: 0; }
+  #laedt { top: auto; right: auto; left: calc(var(--l) + 86px); bottom: calc(var(--u) + 10px); }
+  #ansicht, .blatt { left: auto; width: min(372px, 52vw); right: calc(var(--r) + 86px); }
+  .blatt, .blatt.hoch { max-height: calc(100% - var(--o) - 80px); }
+  #regler { height: calc(var(--h, 100vh) - 220px); max-height: 180px; min-height: 120px; bottom: calc(var(--u) + 76px); left: calc(var(--l) + var(--rand)); }
+  #ebenenknopf { bottom: calc(var(--u) + 10px); } #nurbild, #auge { bottom: calc(var(--u) + 10px); }
+  #werkzeuge { bottom: calc(var(--u) + 72px); } #werkzeuge .werkzeug { height: 47px; }
+  #licht, #meldung { left: auto; margin: 0; transform: none; right: calc(var(--r) + 86px); } #licht { bottom: calc(var(--ansicht-oben, 190px) + 8px); }
+  #orte .inhalt { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; } #orteliste { overflow: visible; }
+  #meldung { width: min(372px, 52vw); padding: 9px 12px; font-size: 13px; } #meldung .knoepfe { margin-top: 8px; } #meldung .knopf { flex: 1 1 26%; min-height: 40px; } #meldung .knopf:last-child { flex-basis: 36%; }
+}
+
+/* -------------------------------------------------------------------- Mac */
+@media (min-width: 960px) {
+  :root { --spalte: 328px; --rand: 16px; }
+  #suche, #treffer { right: auto; width: var(--spalte); } #suche { top: 16px; } #treffer { top: 70px; } #trefferliste { max-height: min(60vh, 520px); }
+  #werte { top: 76px; width: var(--spalte); padding: 12px 17px; display: flex; justify-content: space-between; gap: 18px; }
+  #werte dd { font-size: 15px; } #werte dl { row-gap: 3px; } #massstab { align-self: flex-end; text-align: right; }
+  #regler, #ebenenknopf { display: none; }
+  #ansicht { top: 178px; bottom: auto; right: auto; width: var(--spalte); padding: 13px 15px 7px; }
+  .ansichten { grid-template-columns: 1fr 1fr; gap: 7px; } .ansichten button { height: 58px; text-align: left; padding: 0 12px; font-size: 15px; } .ansichten small { display: block; margin-top: 2px; } .ansichten button[aria-pressed=true] small { color: #0b4a57; }
+  #fuss { font-size: 11.5px; }
+  #ansicht header { flex-wrap: wrap; min-height: 46px; align-content: flex-start; row-gap: 4px; } #denkmalname { max-width: 100%; margin: 0; min-height: 0; text-align: left; } #denkmalname span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  #ebenen { display: flex !important; top: calc(var(--ansicht-unten, 460px) + 12px); bottom: auto; right: auto; width: var(--spalte); max-height: calc(100% - var(--ansicht-unten, 460px) - 28px); }
+  #ebenen .zu, #ebenen .reihe { display: none; } .ebene input { height: 30px; } .ebene { padding-top: 7px; margin-top: 5px; }
+  .blatt { max-height: calc(100% - 32px); }
+  #werkzeuge { top: 16px; bottom: auto; } #werkzeuge .werkzeug, #nurbild { width: 74px; height: 64px; font-size: 12.5px; } #nurbild { top: 288px; bottom: auto; } #auge { top: 296px; bottom: auto; right: 29px; }
+  #orte, #denkmal, #messen, #quellen, #bildfertig { left: auto; right: 106px; top: 16px; bottom: auto; width: 352px; } #quellen { width: 460px; } #bildfertig { width: 520px; }
+  #orte { max-height: calc(100% - 32px); }
+  #schnitt { left: calc(var(--spalte) + 32px); right: 106px; bottom: 16px; top: auto; } #s-feld { height: 232px; }
+  #licht { left: auto; right: 106px; margin: 0; top: 16px; bottom: auto; width: 250px; } #sonne { width: 148px; height: 148px; }
+  #meldung { left: var(--mx, 50%); width: 340px; } #laedt { right: 106px; top: auto; bottom: 16px; }
+  body.blattoffen #ansicht, body.blattoffen #meldung { visibility: visible; } body.rechtsoffen #licht { visibility: hidden; } body.blattoffen:not(.rechtsoffen) #licht { visibility: visible; }
+  .knopf:hover, .ansichten button:hover, .treffer:hover { background: #17303a; } .ansichten button[aria-pressed=true]:hover, .knopf.voll:hover { background: #5be0ef; } .werkzeug:not(.an):not(:active):hover { color: var(--tuerkis); }
+}
+@media (min-width: 960px) and (min-height: 861px) { #ansicht-hilfe { display: none; } }
+@media (min-width: 960px) and (max-height: 860px) { .ansichten button { height: 48px; } .ansichten small { display: none; } .ebene small { display: none; } }

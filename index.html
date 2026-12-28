@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mein LiDAR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d171d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mein LiDAR">
+<!-- black, nicht black-translucent: Damit bleibt auf aktuellen iPhones beim Start vom Symbol unten ein leerer Streifen. Zählt nur beim Ablegen des Symbols. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="zeichen/zeichen-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="zeichen/zeichen-180.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lupe" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></symbol>
+  <symbol id="i-merken" viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11A6.5 6.5 0 0 1 12 3.5 6.5 6.5 0 0 1 18.500 10C18.500 14.800 12 21 12 21z"/><circle cx="12" cy="10" r="2.2"/></symbol>
+  <symbol id="i-messen" viewBox="0 0 24 24"><path d="M3 7v10M21 7v10M3 12h18M8 10v4M12 9v6M16 10v4"/></symbol>
+  <symbol id="i-schnitt" viewBox="0 0 24 24"><path d="M2.500 18.500h19M2.500 15h4l3.500-8 3 6 2-2.500L18 15h3.500"/></symbol>
+  <symbol id="i-bild" viewBox="0 0 24 24"><path d="M3 7.500h4l1.500-2.500h7L17 7.500h4v12H3z"/><circle cx="12" cy="13" r="3.600"/></symbol>
+  <symbol id="i-auge" viewBox="0 0 24 24"><path d="M2 12s3.700-6.500 10-6.500S22 12 22 12s-3.700 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.900"/></symbol>
+  <symbol id="i-ebenen" viewBox="0 0 24 24"><path d="M12 3.500 21 8l-9 4.500L3 8zM3.500 12 12 16.300 20.500 12M3.500 16 12 20.300 20.500 16"/></symbol>
+  <symbol id="i-zu" viewBox="0 0 24 24"><path d="M5.500 5.500l13 13M18.500 5.500l-13 13"/></symbol>
+  <symbol id="i-weg" viewBox="0 0 24 24"><path d="M4 7h16M9.500 7V4h5v3M6 7l1 13.500h10L18 7M10 10.500v6.500M14 10.500v6.500"/></symbol>
+  <symbol id="i-raus" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 8 12 3.500 16.500 8M4 13.500v7h16v-7"/></symbol>
+  <symbol id="i-rein" viewBox="0 0 24 24"><path d="M12 3.500V15M7.500 10.500 12 15l4.500-4.500M4 13.500v7h16v-7"/></symbol>
+  <symbol id="i-pfeil" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+</svg>
+
+<canvas id="leinwand" aria-label="Geländekarte" tabindex="0"></canvas>
+
+<svg id="kreuz" viewBox="-50 -50 100 100" aria-hidden="true">
+  <g class="unter"><path d="M-46-28V-46H-28M28-46H46V-28M46 28V46H28M-28 46H-46V28"/><path d="M0-17V-6M0 6V17M-17 0H-6M6 0H17"/></g>
+  <g class="ueber"><path d="M-46-28V-46H-28M28-46H46V-28M46 28V46H28M-28 46H-46V28"/><path d="M0-17V-6M0 6V17M-17 0H-6M6 0H17"/></g>
+</svg>
+
+<main id="huelle">
+  <section id="suche" class="tafel" role="search">
+    <svg class="i"><use href="#i-lupe"/></svg>
+    <input id="suchfeld" type="search" placeholder="Ort suchen" aria-label="Ort suchen" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button id="suche-weg" class="blank" aria-label="Suche leeren" hidden><svg class="i"><use href="#i-zu"/></svg></button>
+  </section>
+  <section id="treffer" class="tafel" hidden><div id="trefferliste" role="listbox" aria-label="Treffer"></div></section>
+
+  <section id="werte" class="tafel" aria-label="Werte am Fadenkreuz">
+    <dl>
+      <dt>Höhe</dt><dd id="w-hoehe">–</dd>
+      <dt>N</dt><dd id="w-n">–</dd>
+      <dt>O</dt><dd id="w-o">–</dd>
+    </dl>
+    <div id="massstab"><i></i><span></span></div>
+  </section>
+  <div id="laedt" class="tafel" hidden></div>
+
+  <section id="regler" class="tafel">
+    <button id="regler-name" class="blank">Alte Karte</button>
+    <div id="schieber" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Alte Karte überblenden"><i class="bahn"></i><i class="griff"></i></div>
+    <output id="regler-wert">aus</output>
+  </section>
+  <button id="ebenenknopf" class="tafel werkzeug"><svg class="i"><use href="#i-ebenen"/></svg>Ebenen</button>
+
+  <nav id="werkzeuge" class="tafel" aria-label="Werkzeuge">
+    <button class="werkzeug" data-werkzeug="merken"><svg class="i"><use href="#i-merken"/></svg>Merken</button>
+    <button class="werkzeug" data-werkzeug="messen"><svg class="i"><use href="#i-messen"/></svg>Messen</button>
+    <button class="werkzeug" data-werkzeug="schnitt"><svg class="i"><use href="#i-schnitt"/></svg>Schnitt</button>
+    <button class="werkzeug" data-werkzeug="bild"><svg class="i"><use href="#i-bild"/></svg>Bild</button>
+  </nav>
+  <button id="nurbild" class="tafel werkzeug"><svg class="i"><use href="#i-auge"/></svg>Nur Bild</button>
+
+  <section id="meldung" class="tafel" role="status" hidden><p></p><div class="knoepfe"></div></section>
+
+  <section id="licht" class="tafel" hidden>
+    <div id="sonne" role="slider" tabindex="0" aria-label="Lichtrichtung und Lichthöhe" aria-valuemin="0" aria-valuemax="359" aria-valuenow="315">
+      <svg viewBox="-60 -60 120 120" aria-hidden="true">
+        <circle r="52" class="ring"/><circle r="26" class="ring fein"/><path class="ring fein" d="M0-52V52M-52 0H52"/>
+        <text y="-40">N</text><text y="47">S</text><text x="43" y="4">O</text><text x="-43" y="4">W</text>
+        <line id="sonne-strahl" x1="0" y1="0" x2="0" y2="0"/><g id="sonne-punkt"><circle r="15" class="hof"/><circle r="8" class="kern"/></g>
+      </svg>
+    </div>
+    <dl><dt>Licht aus</dt><dd id="l-richtung">NW 315°</dd><dt>steht</dt><dd id="l-hoehe">25° hoch</dd></dl>
+  </section>
+
+  <section id="ansicht" class="tafel">
+    <header><h2>Ansicht</h2><small id="ansicht-hilfe"></small><button id="denkmalname" class="blank orange" hidden></button></header>
+    <div class="ansichten" role="group" aria-label="Ansicht">
+      <button data-ansicht="amt"><b>Amt</b><small>Schummerung live</small></button>
+      <button data-ansicht="himmel"><b>Himmels&shy;blick</b><small>Gräben dunkel</small></button>
+      <button data-ansicht="huegel"><b>Hügel weg</b><small>nur Kleinformen</small></button>
+      <button data-ansicht="licht"><b>Licht</b><small>selbst drehen</small></button>
+    </div>
+    <div class="modi" role="group" aria-label="Modus">
+      <button data-modus="tempo">Tempo</button><button data-modus="kuehl">Kühl + scharf</button><button data-modus="tiefe">Tiefe</button>
+    </div>
+    <button id="fuss" class="blank"><span id="fuss-hinweis"></span><span id="fuss-quellen"></span></button>
+  </section>
+
+  <section id="ebenen" class="tafel blatt" hidden>
+    <header><h2>Ebenen</h2><button class="blank zu" aria-label="Ebenen schließen"><svg class="i"><use href="#i-zu"/></svg></button></header>
+    <div class="rollen">
+    <div class="ebene" data-ebene="karte"><label for="e-karte">Straßenkarte</label><small>Straßen und Orte von heute</small><input id="e-karte" type="range" min="0" max="100" value="0"><output>aus</output></div>
+    <div class="ebene" data-ebene="luftbild"><label for="e-luftbild">Luftbild</label><small>20 cm je Bildpunkt</small><input id="e-luftbild" type="range" min="0" max="100" value="0"><output>aus</output></div>
+    <div class="ebene" data-ebene="alt"><label for="e-alt">Alte Karte</label><small id="alt-hier"></small><input id="e-alt" type="range" min="0" max="100" value="0"><output>aus</output></div>
+    <button id="denkmal-schalter" class="schalter" role="switch" aria-checked="true"><span><b>Denkmal-Linien</b><small>bekannte Bodendenkmale</small></span><i></i></button>
+    <div class="reihe"><button class="knopf" data-oeffne="orte"><svg class="i"><use href="#i-merken"/></svg>Gemerkte Orte</button><button class="knopf" data-oeffne="quellen">Quellen + Hinweise</button></div>
+    </div>
+  </section>
+
+  <section id="orte" class="tafel blatt" hidden>
+    <header><h2>Merken</h2><button class="blank zu" aria-label="Merken schließen"><svg class="i"><use href="#i-zu"/></svg></button></header>
+    <div class="inhalt">
+    <form id="merkform">
+      <label for="notiz">Notiz zum Ort im Fadenkreuz</label>
+      <textarea id="notiz" rows="2" maxlength="2000" placeholder="Was siehst du hier?"></textarea>
+      <button class="knopf voll" type="submit">Ort merken</button>
+    </form>
+    <h3><span>Gemerkte Orte</span><span id="ortezahl"></span></h3>
+    <div id="orteliste"></div>
+    <div class="reihe"><button class="knopf" id="orte-raus"><svg class="i"><use href="#i-raus"/></svg>Als Datei sichern</button><button class="knopf" id="orte-rein"><svg class="i"><use href="#i-rein"/></svg>Datei einlesen</button></div>
+    <input id="orte-datei" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden>
+    <p class="erklaer">Deine Orte liegen nur auf diesem Gerät.</p>
+    </div>
+  </section>
+
+  <section id="messen" class="tafel blatt" hidden>
+    <header><h2>Messen</h2><button class="blank zu" aria-label="Messen beenden"><svg class="i"><use href="#i-zu"/></svg></button></header>
+    <p class="hinweis">Zieh mit einem Finger eine Linie über das Gelände. Mit zwei Fingern verschiebst du die Karte.</p>
+    <dl id="messwerte" class="gross" hidden><dt>Länge</dt><dd id="m-laenge"></dd><dt>Höhenunterschied</dt><dd id="m-hoehe"></dd><dt>Richtung</dt><dd id="m-richtung"></dd></dl>
+    <div class="reihe" hidden><button class="knopf neu">Neue Linie</button><button class="knopf alsschnitt">Schnitt daraus</button></div>
+  </section>
+
+  <section id="schnitt" class="tafel blatt" hidden>
+    <header><h2>Schnitt</h2><span id="s-titel"></span><button class="blank zu" aria-label="Schnitt beenden"><svg class="i"><use href="#i-zu"/></svg></button></header>
+    <p class="hinweis">Zieh mit einem Finger eine Linie über das Gelände. Mit zwei Fingern verschiebst du die Karte.</p>
+    <div id="s-feld" hidden><canvas id="s-bild" aria-label="Geländeschnitt"></canvas></div>
+    <div class="reihe" hidden><button class="knopf neu">Neue Linie</button><div class="stufen"><button class="knopf flacher" aria-label="Weniger überhöhen">−</button><output id="s-ueber"></output><button class="knopf steiler" aria-label="Mehr überhöhen">+</button></div></div>
+  </section>
+
+  <section id="denkmal" class="tafel blatt" hidden>
+    <header><h2>Denkmal</h2><button class="blank zu" aria-label="Denkmal schließen"><svg class="i"><use href="#i-zu"/></svg></button></header>
+    <div id="denkmaltext" class="rollen"></div>
+  </section>
+
+  <section id="quellen" class="tafel blatt hoch" hidden>
+    <header><h2>Quellen + Hinweise</h2><button class="blank zu" aria-label="Quellen schließen"><svg class="i"><use href="#i-zu"/></svg></button></header>
+    <div id="quellentext" class="rollen"></div>
+  </section>
+
+  <section id="bildfertig" class="tafel blatt" hidden>
+    <header><h2>Bild</h2><button class="blank zu" aria-label="Bild schließen"><svg class="i"><use href="#i-zu"/></svg></button></header>
+    <div id="bildvorschau"></div>
+    <button class="knopf voll" id="bild-sichern"><svg class="i"><use href="#i-raus"/></svg>Bild sichern</button>
+  </section>
+</main>
+
+<button id="auge" hidden aria-label="Bedienung wieder zeigen"><svg class="i"><use href="#i-auge"/></svg></button>
+<noscript>Diese Karte braucht JavaScript.</noscript>
+<script type="module" src="js/start.js"></script>
+</body>
+</html>

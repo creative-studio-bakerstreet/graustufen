@@ -1,0 +1,74 @@
+{
+ "id": "testort-burgstall",
+ "titel": "Testort Burgstall",
+ "version": "202612272225",
+ "west": 589000,
+ "sued": 5343000,
+ "ost": 591000,
+ "nord": 5345000,
+ "stufen": 3,
+ "kern": 500,
+ "saum": 6,
+ "leer": [],
+ "luecken": false,
+ "laender": [
+  "by"
+ ],
+ "bw_messjahre": [],
+ "abruf": "2026-12-27",
+ "naht": {
+  "an_der_grenze": null,
+  "im_ganzen_ueberlappungsstreifen": null
+ },
+ "rechnung": {
+  "himmelsblick": {
+   "ab_m": 2,
+   "umkreis_m": 12,
+   "richtungen": 16,
+   "ton": [
+    1.11,
+    2.05,
+    0.3
+   ]
+  },
+  "huegel_weg": {
+   "gauss_m": 12,
+   "reichweite_m": 48,
+   "ton": [
+    0.25,
+    5.0
+   ]
+  },
+  "hoehenschritt_mm": 10
+ },
+ "groesse_mb": {
+  "himmel": 1.75,
+  "huegel": 1.04,
+  "hoehe": 2.63
+ },
+ "alteKarte": {
+  "res0": 2,
+  "stufen": 2,
+  "leer": [],
+  "blaetter": [
+   {
+    "nr": 7727,
+    "name": "Buch",
+    "jahr": 1960,
+    "massabweichung_promille": [
+     -2.0,
+     3.9,
+     -1.9,
+     3.6
+    ],
+    "bereich": [
+     589000,
+     5343000,
+     591000,
+     5345000
+    ]
+   }
+  ],
+  "groesse_mb": 0.3
+ }
+}

@@ -183,6 +183,8 @@ dl.gross dt { font-size: 12px; color: var(--leise); } dl.gross dd { font: 650 18
 #kreuz .unter { stroke: rgb(4 20 26 / .55); stroke-width: 4.2; } #kreuz .ueber { stroke: var(--tuerkis); stroke-width: 2; }
 #auge { position: absolute; width: 48px; height: 48px; border-radius: 50%; background: rgb(13 23 29 / .62); color: #bdeef5; display: flex; align-items: center; justify-content: center; right: calc(var(--r) + var(--rand) + 7px); bottom: calc(var(--unten) + 17px); }
 #auge .i { width: 25px; height: 25px; }
+#wechsel { position: absolute; height: 44px; padding: 0 16px; border-radius: 22px; background: rgb(13 23 29 / .62); color: #bdeef5; font-size: 13.5px; font-weight: 640; white-space: nowrap; right: calc(var(--r) + var(--rand) + 7px); bottom: calc(var(--unten) + 83px); }
+#wechsel[aria-pressed=true] { background: rgb(52 211 230 / .9); color: var(--auf-tuerkis); }
 body.nurbild #huelle, body.nurbild #kreuz { display: none; }
 body.blattoffen #ansicht, body.blattoffen #licht, body.blattoffen:not(.werkzeugan) #meldung { visibility: hidden; }
 @media (max-width: 959px) { body.tippt #orte { top: calc(var(--o) + 10px); bottom: auto; } }
@@ -201,7 +203,7 @@ body.blattoffen #ansicht, body.blattoffen #licht, body.blattoffen:not(.werkzeuga
   #ansicht, .blatt { left: auto; width: min(372px, 52vw); right: calc(var(--r) + 86px); }
   .blatt, .blatt.hoch { max-height: calc(100% - var(--o) - 80px); }
   #regler { height: calc(var(--h, 100vh) - 220px); max-height: 180px; min-height: 120px; bottom: calc(var(--u) + 76px); left: calc(var(--l) + var(--rand)); }
-  #ebenenknopf { bottom: calc(var(--u) + 10px); } #nurbild, #auge { bottom: calc(var(--u) + 10px); }
+  #ebenenknopf { bottom: calc(var(--u) + 10px); } #nurbild, #auge { bottom: calc(var(--u) + 10px); } #wechsel { bottom: calc(var(--u) + 74px); }
   #werkzeuge { bottom: calc(var(--u) + 72px); } #werkzeuge .werkzeug { height: 47px; }
   #licht, #meldung { left: auto; margin: 0; transform: none; right: calc(var(--r) + 86px); } #licht { bottom: calc(var(--ansicht-oben, 190px) + 8px); }
   #orte .inhalt { display: block; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; } #orteliste { overflow: visible; }
@@ -222,7 +224,7 @@ body.blattoffen #ansicht, body.blattoffen #licht, body.blattoffen:not(.werkzeuga
   #ebenen { display: flex !important; top: calc(var(--ansicht-unten, 460px) + 12px); bottom: auto; right: auto; width: var(--spalte); max-height: calc(100% - var(--ansicht-unten, 460px) - 28px); }
   #ebenen .zu, #ebenen .reihe { display: none; } .ebene input { height: 30px; } .ebene { padding-top: 7px; margin-top: 5px; }
   .blatt { max-height: calc(100% - 32px); }
-  #werkzeuge { top: 16px; bottom: auto; } #werkzeuge .werkzeug, #nurbild { width: 74px; height: 64px; font-size: 12.5px; } #nurbild { top: 288px; bottom: auto; } #auge { top: 296px; bottom: auto; right: 29px; }
+  #werkzeuge { top: 16px; bottom: auto; } #werkzeuge .werkzeug, #nurbild { width: 74px; height: 64px; font-size: 12.5px; } #nurbild { top: 288px; bottom: auto; } #auge { top: 296px; bottom: auto; right: 29px; } #wechsel { top: 360px; bottom: auto; right: 16px; }
   #orte, #denkmal, #messen, #quellen, #bildfertig { left: auto; right: 106px; top: 16px; bottom: auto; width: 352px; } #quellen { width: 460px; } #bildfertig { width: 520px; }
   #orte { max-height: calc(100% - 32px); }
   #schnitt { left: calc(var(--spalte) + 32px); right: 106px; bottom: 16px; top: auto; } #s-feld { height: 232px; }

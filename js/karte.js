@@ -129,6 +129,7 @@ export class Karte {
     this.wunsch = new Map();
     this.laufend = new Map();                       // Rechner → Zahl offener Anfragen
     this.uhrzeit = 0;
+    this.imBild = new Set();                       // Quellen, von denen im zuletzt gezeichneten Bild wirklich etwas zu sehen ist
     this.zaehler = { bilder: 0, anfragen: 0, fehler: 0, verworfen: 0 };
     this.nummer = 0;
     this.auftraege = new Map();
@@ -258,6 +259,7 @@ export class Karte {
   zeichne(schaerfe = this._schaerfe()) {
     const gl = this.gl, { b, h } = this.feld;
     if (!b || !h || gl.isContextLost()) return;
+    this.imBild.clear();
     if (this.wecker) { clearTimeout(this.wecker); this.wecker = 0; }
     const B = Math.max(1, Math.round(b * schaerfe)), H = Math.max(1, Math.round(h * schaerfe));
     if (this.leinwand.width !== B || this.leinwand.height !== H) { this.leinwand.width = B; this.leinwand.height = H; }
@@ -345,7 +347,7 @@ export class Karte {
       if (!k || k.zustand !== 'da') {
         this.luecken++;
         const fein = z > 0 && this._feinere(q, z, x, y, deck, malen, u);
-        if (fein) continue;
+        if (fein) { this.imBild.add(q); continue; }
         for (kz = z + 1; kz < q.res.length; kz++) {
           const f = Math.round(q.res[kz] / q.res[z]); kx = Math.floor(x / f); ky = Math.floor(y / f);
           k = this.kacheln.get(this._schluessel(q, kz, kx, ky));
@@ -354,7 +356,7 @@ export class Karte {
         }
         if (!k) continue;
       }
-      this._male(q, k, kz, kx, ky, z, x, y, u, gemalt);
+      this._male(q, k, kz, kx, ky, z, x, y, u, gemalt); this.imBild.add(q);
     }
   }
 

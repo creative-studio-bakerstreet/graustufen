@@ -39,18 +39,33 @@ let werkzeug = null, linie = null, profil = null, stufe = 0, zeiger = null, denk
 
 // -------------------------------------------------------------------- Ebenen
 function ebenenSetzen() {
-  const deck = (k) => z.deck[k] / 100;
+  const d = deckJetzt(), deck = (k) => d[k] / 100;
   const amt = z.ansicht === 'amt';
   karte.ebenen = [
     ...(amt ? [] : [{ an: true, deckkraft: .2, quellen: quellen.grund }]),
     { an: true, deckkraft: 1, quellen: quellen[z.ansicht], deckt: amt },
-    { an: z.deck.luftbild > 0, deckkraft: deck('luftbild'), quellen: quellen.luftbild, deckt: true },
-    { an: z.deck.karte > 0, deckkraft: deck('karte'), quellen: quellen.karte, mischung: 'malen', deckt: true },
-    { an: z.deck.alt > 0, deckkraft: deck('alt'), quellen: quellen.alt, mischung: 'malen' },
+    { an: d.luftbild > 0, deckkraft: deck('luftbild'), quellen: quellen.luftbild, deckt: true },
+    { an: d.karte > 0, deckkraft: deck('karte'), quellen: quellen.karte, mischung: 'malen', deckt: true },
+    { an: d.alt > 0, deckkraft: deck('alt'), quellen: quellen.alt, mischung: 'malen' },
     { an: z.denkmal && karte.sicht.m < 40, deckkraft: 1, quellen: quellen.denkmal },
   ];
   karte.licht = z.licht; karte.modus = z.modus;
   karte.anstossen();
+}
+
+// „Nur Bild“: Der Knopf beim Auge legt das Luftbild vorübergehend darüber und nimmt es wieder weg.
+// Die Regler bleiben, wie sie sind; wer mit dem Auge zurückgeht, hat wieder genau seine Einstellung.
+let blick = null, blickWartet = false;             // null = wie eingestellt, 'an' = nur Luftbild, 'aus' = ohne Luftbild
+const deckJetzt = () => (blick === 'an' ? { luftbild: 100, karte: 0, alt: 0 } : blick === 'aus' ? { ...z.deck, luftbild: 0 } : z.deck);
+const luftbildDa = () => { const d = deckJetzt(); return d.luftbild === 100 && d.karte < 100 && d.alt < 100; };
+function blickSetzen(neu) {
+  blick = neu; blickWartet = luftbildDa(); ebenenSetzen(); if (blickWartet) karte.neuVersuchen();
+  karte.zeichne(); blickZeigen(karte._offen());        // gleich zeichnen: Danach steht fest, ob noch etwas zu laden ist
+}
+function blickZeigen(offen) {
+  const an = luftbildDa(), fehlt = an && [...karte.wunsch].some(([s, a]) => quellen.luftbild.includes(a.q) && karte.kacheln.get(s)?.zustand === 'fehler');
+  if (!offen) blickWartet = false;
+  $('#wechsel').setAttribute('aria-pressed', an); $('#wechsel').textContent = blickWartet ? 'lädt …' : fehlt ? 'Keine Antwort' : 'Luftbild';
 }
 
 // ------------------------------------------------------- Werte am Fadenkreuz
@@ -84,11 +99,16 @@ function nennungen() {
   return [...n];
 }
 
+/** Ist von diesen Quellen wirklich etwas zu sehen? Eingeschaltet allein zählt nicht */
+const zuSehen = (liste, a = sichtbar()) => liste.some((q) => karte.imBild.has(q) && (!q.land || a[q.land]));
+/** Öffentliche Fassung: Ohne die bayerischen Linien sähe es dort sonst aus, als sei nichts bekannt */
+const denkmaleFehlen = () => OEFFENTLICH && z.denkmal && karte.sicht.m < 40 && sichtbar().by > 0;
+
 const KURZ = { bvv: 'Bayer. Vermessungsverwaltung', lgl: 'LGL', bkg: 'BKG', blfd: 'BLfD', lad: 'LAD BW' };
 function fussZeigen() {
   const n = nennungen();
   const nurHier = z.ansicht === 'amt' && !hoehen.gebietBei(karte.sicht.e, karte.sicht.n) ? 'Höhe und Schnitt gibt es nur in den berechneten Gebieten. ' : '';
-  $('#fuss-hinweis').textContent = z.deck.luftbild < 100 ? `Unter Häusern, Dickicht und Wasser ist der Boden geschätzt. ${nurHier}` : nurHier;
+  $('#fuss-hinweis').textContent = (denkmaleFehlen() ? 'Bekannte Denkmale sind in Bayern zurzeit nicht eingezeichnet. ' : '') + (z.deck.luftbild < 100 ? 'Unter Häusern, Dickicht und Wasser ist der Boden geschätzt. ' : '') + nurHier;
   $('#fuss-quellen').textContent = n.length ? `Quellen (bearbeitet): ${n.map((k) => KURZ[k]).join(' · ')} ›` : 'Quellen + Hinweise ›';
 }
 
@@ -482,8 +502,11 @@ let fertigesBild = null;
 async function bildMachen() {
   const d = karte.dpr, k = karte.abzug(), F = '"SF Pro Text", system-ui, -apple-system, "DejaVu Sans", sans-serif', b = k.width, g = Math.max(11, Math.min(15, b / d / 30)) * d;
   const s = karte.sicht, [br, lg] = nachGrad(s.e, s.n), h = hoehen.sofort(s.e, s.n);
-  const schichten = [z.deck.luftbild < 100 && z.deck.karte < 100 ? ANSICHT[z.ansicht] + (z.ansicht === 'licht' ? ` (aus ${z.licht.richtung}°, ${z.licht.hoehe}° hoch)` : '') : '', ...Object.keys(UEBERLAGERUNG).filter((x) => z.deck[x]).map((x) => `${UEBERLAGERUNG[x].replace(/­/g, '')} ${z.deck[x]} %`), z.denkmal && s.m < 40 ? 'Denkmal-Linien' : ''].filter(Boolean).join(' + ');
-  const zeilen = [`${schichten} · Mitte ${zahl(br, 5)} N, ${zahl(lg, 5)} O${h !== null && h === h ? ` · ${zahl(h, 1)} m` : ''}`, ...nennungen().map((x) => NENNUNG[x].kurz), 'Daten bearbeitet. Unter Häusern, Dickicht und Wasser ist der Boden vom Amt geschätzt.'];
+  // Genannt wird nur, was in diesem Bild wirklich zu sehen ist, nicht was eingeschaltet ist
+  const gelaende = zuSehen(quellen[z.ansicht]) && z.deck.luftbild < 100 && z.deck.karte < 100;
+  const schichten = [gelaende ? ANSICHT[z.ansicht] + (z.ansicht === 'licht' ? ` (aus ${z.licht.richtung}°, ${z.licht.hoehe}° hoch)` : '') : zuSehen(quellen.grund) && !z.deck.karte ? 'Straßenkarte, abgedunkelt' : '', ...Object.keys(UEBERLAGERUNG).filter((x) => z.deck[x] && zuSehen(quellen[x])).map((x) => `${UEBERLAGERUNG[x].replace(/­/g, '')} ${z.deck[x]} %`), zuSehen(quellen.denkmal) ? 'Denkmal-Linien' : ''].filter(Boolean);
+  const zeilen = [[schichten.join(' + '), `Mitte ${zahl(br, 5)} N, ${zahl(lg, 5)} O`, h !== null && h === h ? `${zahl(h, 1)} m` : ''].filter(Boolean).join(' · '), denkmaleFehlen() ? 'Bekannte Denkmale sind in Bayern zurzeit nicht eingezeichnet.' : '', ...nennungen().map((x) => NENNUNG[x].kurz),
+    `Daten bearbeitet.${gelaende ? ' Unter Häusern, Dickicht und Wasser ist der Boden vom Amt geschätzt.' : ''}`].filter(Boolean);
   const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = `500 ${g}px ${F}`;
   const umbruch = zeilen.flatMap((t) => { const aus = ['']; for (const w of t.split(' ')) { const v = (aus[aus.length - 1] + ' ' + w).trim(); if (x.measureText(v).width > b - 2.4 * g && aus[aus.length - 1]) aus.push(w); else aus[aus.length - 1] = v; } return aus; });
   const leiste = Math.round(umbruch.length * g * 1.42 + g * 1.5);
@@ -500,7 +523,7 @@ async function bildMachen() {
   if (!klotz) return;
   if (fertigesBild) URL.revokeObjectURL(fertigesBild.url);
   fertigesBild = { klotz, url: URL.createObjectURL(klotz), name: `gelaende-${stempel()}.png` };
-  const i = new Image(); i.alt = 'Vorschau des Bildes mit Quellenangabe'; i.src = fertigesBild.url; $('#bildvorschau').replaceChildren(i);
+  const i = new Image(); i.alt = `Vorschau des Bildes. Unterschrift: ${zeilen.join(' ')}`; i.src = fertigesBild.url; $('#bildvorschau').replaceChildren(i);
   parken(); blattZeigen('bildfertig');
 }
 
@@ -570,6 +593,7 @@ async function start() {
     laden: (offen, fehler) => {
       const e = $('#laedt'); e.hidden = !offen; e.textContent = `lädt ${offen} ${offen === 1 ? 'Bild' : 'Bilder'}`;
       if (fehler.join() !== stoerung.join()) { stoerung = fehler; meldungZeigen(); }
+      if (!$('#wechsel').hidden) blickZeigen(offen);
     },
   });
   hoehen = new Hoehen(karte, gebiete);
@@ -602,8 +626,9 @@ async function start() {
   $('#denkmal-schalter').onclick = () => { z.denkmal = !z.denkmal; denkmalInfo = null; denkmalZeigen(); bedienungZeigen(); ebenenSetzen(); ruheAnzeigen(); sichern(); };
   for (const k of Object.keys(UEBERLAGERUNG)) { const i = $(`[data-ebene=${k}] input`); i.addEventListener('input', () => deckSetzen(k, +i.value)); i.addEventListener('change', () => deckSetzen(k, +i.value, true)); }
   senkrechterRegler(); sonnenRegler(); Object.keys(UEBERLAGERUNG).forEach(fingerRegler);
-  const nurBild = (an) => { document.body.classList.toggle('nurbild', an); $('#auge').hidden = !an; stricheSetzen(); if (!an) $('#nurbild').focus({ preventScroll: true }); else $('#auge').focus({ preventScroll: true }); };
+  const nurBild = (an) => { document.body.classList.toggle('nurbild', an); $('#auge').hidden = $('#wechsel').hidden = !an; if (blick) { blick = null; ebenenSetzen(); } blickZeigen(0); stricheSetzen(); if (!an) $('#nurbild').focus({ preventScroll: true }); else $('#auge').focus({ preventScroll: true }); };
   $('#nurbild').onclick = () => nurBild(true); $('#auge').onclick = () => nurBild(false);
+  $('#wechsel').onclick = () => blickSetzen(luftbildDa() ? (blick === 'an' ? null : 'aus') : blick === 'aus' ? null : 'an');
   $('#merkform').addEventListener('submit', ortMerken);
   // Beim Tippen rückt das Blatt am Telefon nach oben, sonst läge die Tastatur darüber
   let tippUhr = 0;
